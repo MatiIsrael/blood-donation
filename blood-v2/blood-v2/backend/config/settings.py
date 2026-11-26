@@ -159,6 +159,10 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# On Vercel the built Vite SPA is bundled with the Django Lambda and served
+# from there (set by api/index.py).
+FRONTEND_DIST_DIR = os.environ.get('FRONTEND_DIST_DIR', '')
+
 # Media files
 MEDIA_URL = '/media/'
 # Serverless filesystems are read-only outside /tmp on Vercel.

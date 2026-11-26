@@ -8,22 +8,13 @@
         "includeFiles": [
           "backend/config/**",
           "backend/blood_donation/**",
-          "backend/manage.py"
+          "backend/manage.py",
+          "frontend/dist/**"
         ]
       }
-    },
-    {
-      "src": "frontend/package.json",
-      "use": "@vercel/static-build",
-      "config": { "distDir": "dist" }
     }
   ],
   "routes": [
-    { "src": "/api/(.*)", "dest": "api/index.py" },
-    {
-      "src": "/(.*\\.(?:js|css|svg|png|jpe?g|gif|ico|woff2?|ttf|map|txt))",
-      "dest": "frontend/dist/$1"
-    },
-    { "src": "/(.*)", "dest": "frontend/dist/index.html" }
+    { "src": "/(.*)", "dest": "api/index.py" }
   ]
 }

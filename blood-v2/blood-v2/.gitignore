@@ -41,6 +41,9 @@ yarn-error.log*
 .pnpm-debug.log*
 dist/
 dist-ssr/
+# The built SPA is committed so the single Vercel Python function can serve it.
+!frontend/dist/
+!frontend/dist/**
 *.local
 
 # Editor
