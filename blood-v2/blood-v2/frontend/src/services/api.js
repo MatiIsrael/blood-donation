@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+// Local dev talks to Django on :8000; on Vercel the API is same-origin (/api).
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? '/api' : 'http://localhost:8000/api');
 
 // Create axios instance
 const api = axios.create({
@@ -40,8 +42,12 @@ api.interceptors.response.use(
             refresh: refreshToken,
           });
           
-          const { access } = response.data;
+          const { access, refresh } = response.data;
           localStorage.setItem('access_token', access);
+          // Backend rotates refresh tokens; persist the new one if returned
+          if (refresh) {
+            localStorage.setItem('refresh_token', refresh);
+          }
           originalRequest.headers.Authorization = `Bearer ${access}`;
           
           return api(originalRequest);
@@ -114,6 +120,23 @@ export const adminAPI = {
   markScheduleCanceled: (id) => api.patch(`/admin/schedules/${id}/cancel/`),
   updateLivesSaved: (id, data) => api.patch(`/admin/records/${id}/update-lives/`, data),
   addHospital: (data) => api.post('/admin/hospitals/add/', data),
+  createHospitalAccount: (id, data) => api.post(`/admin/hospitals/${id}/create-account/`, data),
+
+  // FEATURE 4: Blood Inventory
+  getInventory: () => api.get('/admin/inventory/'),
+  setInventory: (data) => api.post('/admin/inventory/', data),
+
+  // FEATURE 6: Activity Log
+  getActivity: () => api.get('/admin/activity/'),
+
+  // FEATURE 8: Deactivate / Reactivate Donors
+  toggleDonor: (id) => api.post(`/admin/donors/${id}/toggle/`),
+
+  // FEATURE 9: Hospital Ranking
+  getHospitalRanking: () => api.get('/admin/hospitals/ranking/'),
+
+  // FEATURE 7: Analytics / Charts
+  getAnalytics: () => api.get('/admin/analytics/'),
 };
 
 export default api;

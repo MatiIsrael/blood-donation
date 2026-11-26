@@ -30,7 +30,7 @@ const Dashboard = () => {
     // Check if profile is complete, redirect if not
     if (dashboardData?.donor) {
       const donor = dashboardData.donor;
-      if (!donor.age || !donor.location || !donor.blood_type) {
+      if (!donor.age || !donor.weight || !donor.location || !donor.blood_type) {
         navigate('/complete-profile');
         return;
       }
@@ -158,7 +158,7 @@ const Dashboard = () => {
                 {donor?.blood_type && (
                   <div className="detail-item">
                     <span className="detail-label">Blood Type:</span>
-                    <span className="detail-value blood-type-badge">{donor.blood_type}</span>
+                    <span className="detail-value blood-type-badge">{donor.blood_type === 'unknown' ? 'Yet Not Know' : donor.blood_type}</span>
                   </div>
                 )}
                 {donor?.health_info && (
@@ -218,7 +218,7 @@ const Dashboard = () => {
                     </div>
                     <div className="leaderboard-info">
                       <span className="leaderboard-name">{donor.name}</span>
-                      <span className="leaderboard-blood-type">{donor.blood_type}</span>
+                      <span className="leaderboard-blood-type">{donor.blood_type === 'unknown' ? 'Yet Not Know' : donor.blood_type}</span>
                     </div>
                     <div className="leaderboard-stats">
                       <span className="donation-count">{donor.total_donations}</span>

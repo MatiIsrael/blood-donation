@@ -11,11 +11,15 @@ const Profile = () => {
   const [profile, setProfile] = useState(null);
   const [formData, setFormData] = useState({
     age: '',
+    weight: '',
     phone: '',
     location: '',
+    blood_type: '',
     health_info: '',
     profile_image: null,
   });
+  const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'];
+  const bloodTypeLabel = (type) => (type === 'unknown' ? 'Yet Not Know' : type);
   const [previewImage, setPreviewImage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,8 +41,10 @@ const Profile = () => {
       setProfile(donorData);
       setFormData({
         age: donorData.age || '',
+        weight: donorData.weight || '',
         phone: donorData.phone || '',
         location: donorData.location || '',
+        blood_type: donorData.blood_type || '',
         health_info: donorData.health_info || '',
         profile_image: null,
       });
@@ -82,11 +88,25 @@ const Profile = () => {
     setSuccess('');
     setSaving(true);
 
+    // Validation
+    if (formData.age && (Number(formData.age) < 18 || Number(formData.age) > 60)) {
+      setError('Age must be between 18 and 60');
+      setSaving(false);
+      return;
+    }
+    if (formData.weight && Number(formData.weight) < 50) {
+      setError('Weight must be 50 kg or above');
+      setSaving(false);
+      return;
+    }
+
     try {
       const updateData = {
-        age: parseInt(formData.age),
+        age: formData.age ? parseInt(formData.age) : null,
+        weight: formData.weight ? parseFloat(formData.weight) : null,
         phone: formData.phone,
         location: formData.location,
+        blood_type: formData.blood_type || null,
         health_info: formData.health_info,
       };
 
@@ -167,10 +187,26 @@ const Profile = () => {
                   value={formData.age}
                   onChange={handleChange}
                   min="18"
-                  max="100"
+                  max="60"
                   required
                 />
               </div>
+              <div className="form-group">
+                <label>Weight (kg)</label>
+                <input
+                  type="number"
+                  name="weight"
+                  value={formData.weight}
+                  onChange={handleChange}
+                  min="50"
+                  step="0.1"
+                  required
+                  placeholder="Minimum 50 kg"
+                />
+              </div>
+            </div>
+
+            <div className="form-row">
               <div className="form-group">
                 <label>Phone Number</label>
                 <input
@@ -192,6 +228,21 @@ const Profile = () => {
                 onChange={handleChange}
                 required
               />
+            </div>
+
+            <div className="form-group">
+              <label>Blood Type</label>
+              <select
+                name="blood_type"
+                value={formData.blood_type}
+                onChange={handleChange}
+                className="blood-type-select"
+              >
+                <option value="">Select your blood type</option>
+                {bloodTypes.map((type) => (
+                  <option key={type} value={type}>{bloodTypeLabel(type)}</option>
+                ))}
+              </select>
             </div>
 
             <div className="form-group">

@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import './Auth.css';
 
 const Login = () => {
   const [formData, setFormData] = useState({ username: '', password: '' });
+  const location = useLocation();
+  const [loginType, setLoginType] = useState(location.state?.loginType || 'donor');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -27,12 +29,11 @@ const Login = () => {
 
     setLoading(true);
 
-    const result = await login(formData.username, formData.password);
-    
+    const result = await login(formData.username, formData.password, loginType);
+
     if (result.success) {
-      const user = JSON.parse(localStorage.getItem('user'));
-      if (user.role === 'admin') {
-        navigate('/admin');
+      if (loginType === 'hospital') {
+        navigate('/hospitals');
       } else {
         // Dashboard will check and redirect to complete-profile if needed
         navigate('/dashboard');
@@ -50,6 +51,17 @@ const Login = () => {
         <h2>Login</h2>
         {error && <div className="error-message">{error}</div>}
         <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Login as</label>
+            <select
+              name="loginType"
+              value={loginType}
+              onChange={(e) => { setLoginType(e.target.value); setError(''); }}
+            >
+              <option value="donor">Donor</option>
+              <option value="hospital">Hospital</option>
+            </select>
+          </div>
           <div className="form-group">
             <label>Username</label>
             <input
@@ -74,13 +86,20 @@ const Login = () => {
             {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
-        <p className="auth-link">
-          Don't have an account? <Link to="/register">Sign up</Link>
-        </p>
+        {loginType === 'hospital' ? (
+          <p className="auth-link">
+            Hospital accounts are created and controlled by the admin. Please contact your administrator.
+          </p>
+        ) : (
+          <p className="auth-link">
+            Don't have an account? <Link to="/register">Sign up as a donor</Link>
+          </p>
+        )}
       </div>
     </div>
   );
 };
 
 export default Login;
+
 

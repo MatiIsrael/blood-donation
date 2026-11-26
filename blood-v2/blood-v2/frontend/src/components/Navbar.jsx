@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import './Navbar.css';
 
 const Navbar = () => {
-  const { logout, isAuthenticated, user } = useAuth();
+  const { logout, isAuthenticated, user, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -11,30 +11,34 @@ const Navbar = () => {
     navigate('/');
   };
 
-  if (!isAuthenticated) {
-    return null;
-  }
-
   return (
     <nav className="navbar">
       <div className="navbar-container">
         <div className="navbar-logo">
-          <Link to="/dashboard">Blood Donation</Link>
+          <Link to={isAdmin ? '/admin' : '/dashboard'}>Blood Donation</Link>
         </div>
         <div className="navbar-links">
-          {user?.role === 'donor' && (
+          {isAuthenticated && user?.role === 'donor' && (
             <>
               <Link to="/dashboard">Dashboard</Link>
               <Link to="/donate">Donate</Link>
               <Link to="/hospitals">Hospitals</Link>
             </>
           )}
-          {user?.role === 'admin' && (
-            <Link to="/admin">Admin Dashboard</Link>
+          {isAuthenticated && user?.role === 'hospital' && (
+            <Link to="/hospitals">Hospitals</Link>
           )}
-          <button onClick={handleLogout} className="logout-btn">
-            Logout
-          </button>
+          {/* Admin entry is admin-only; donors and hospitals never see it here */}
+          {isAdmin && (
+            <Link to="/admin" className="admin-link">Admin</Link>
+          )}
+          {isAuthenticated ? (
+            <button onClick={handleLogout} className="logout-btn">
+              Logout
+            </button>
+          ) : (
+            <Link to="/login" className="logout-btn">Login</Link>
+          )}
         </div>
       </div>
     </nav>

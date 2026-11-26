@@ -13,6 +13,10 @@ const AdminDashboard = () => {
   const [schedules, setSchedules] = useState([]);
   const [hospitals, setHospitals] = useState([]);
   const [donors, setDonors] = useState([]);
+  const [inventory, setInventory] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [ranking, setRanking] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -31,6 +35,15 @@ const AdminDashboard = () => {
   const [showUpdateLivesModal, setShowUpdateLivesModal] = useState(false);
   const [updateLivesData, setUpdateLivesData] = useState({ lives_saved: 1 });
 
+  // Hospital account form
+  const [accountForm, setAccountForm] = useState({ hospitalId: null, username: '', password: '', email: '' });
+
+  // FEATURE 4: Blood inventory form
+  const [showSetStock, setShowSetStock] = useState(false);
+  const [stockForm, setStockForm] = useState({ hospital_id: '', blood_type: 'A+', units_available: 1 });
+  const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'];
+  const bloodTypeLabel = (type) => (type === 'unknown' ? 'Yet Not Know' : (type || 'N/A'));
+
   useEffect(() => {
     if (!isAdmin) {
       navigate('/');
@@ -41,16 +54,25 @@ const AdminDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, schedulesRes, hospitalsRes, donorsRes] = await Promise.all([
+      const [statsRes, schedulesRes, hospitalsRes, donorsRes, inventoryRes,
+             activityRes, rankingRes, analyticsRes] = await Promise.all([
         adminAPI.getStats(),
         donationAPI.getSchedules(),
         hospitalAPI.getAll(),
         adminAPI.getDonors(),
+        adminAPI.getInventory(),
+        adminAPI.getActivity(),
+        adminAPI.getHospitalRanking(),
+        adminAPI.getAnalytics(),
       ]);
       setStats(statsRes.data);
       setSchedules(schedulesRes.data.results || schedulesRes.data);
       setHospitals(hospitalsRes.data.results || hospitalsRes.data);
       setDonors(donorsRes.data.results || donorsRes.data);
+      setInventory(inventoryRes.data.inventory || []);
+      setActivity(activityRes.data.activity || []);
+      setRanking(rankingRes.data.ranking || []);
+      setAnalytics(analyticsRes.data);
     } catch (err) {
       console.error(err);
       setError('Failed to load data');
@@ -98,6 +120,22 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleCreateHospitalAccount = async (e) => {
+    e.preventDefault();
+    try {
+      await adminAPI.createHospitalAccount(accountForm.hospitalId, {
+        username: accountForm.username,
+        password: accountForm.password,
+        email: accountForm.email,
+      });
+      setSuccess('Hospital account created!');
+      setAccountForm({ hospitalId: null, username: '', password: '', email: '' });
+      fetchData();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to create hospital account');
+    }
+  };
+
   const handleUpdateLivesSaved = async () => {
     try {
       await adminAPI.updateLivesSaved(selectedSchedule.record.id, updateLivesData);
@@ -107,6 +145,39 @@ const AdminDashboard = () => {
       fetchData();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to update lives saved');
+    }
+  };
+
+  // FEATURE 4: Set blood stock
+  const handleSetStock = async (e) => {
+    e.preventDefault();
+    try {
+      await adminAPI.setInventory({
+        hospital_id: stockForm.hospital_id,
+        blood_type: stockForm.blood_type,
+        units_available: stockForm.units_available,
+      });
+      setSuccess('Blood stock saved successfully!');
+      setShowSetStock(false);
+      setStockForm({ hospital_id: '', blood_type: 'A+', units_available: 1 });
+      fetchData();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to save stock');
+    }
+  };
+
+  // FEATURE 8: Toggle donor active status
+  const handleToggleDonor = async (donor) => {
+    const action = donor.is_active ? 'deactivate' : 'reactivate';
+    if (!window.confirm(`Are you sure you want to ${action} ${donor.user?.username}?`)) {
+      return;
+    }
+    try {
+      const res = await adminAPI.toggleDonor(donor.id);
+      setSuccess(res.data.is_active ? 'Donor reactivated!' : 'Donor deactivated!');
+      fetchData();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update donor');
     }
   };
 
@@ -189,6 +260,30 @@ const AdminDashboard = () => {
             onClick={() => setActiveTab('donors')}
           >
             Donors
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'inventory' ? 'active' : ''}`}
+            onClick={() => setActiveTab('inventory')}
+          >
+            Blood Stock
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'ranking' ? 'active' : ''}`}
+            onClick={() => setActiveTab('ranking')}
+          >
+            Ranking
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'analytics' ? 'active' : ''}`}
+            onClick={() => setActiveTab('analytics')}
+          >
+            Analytics
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'activity' ? 'active' : ''}`}
+            onClick={() => setActiveTab('activity')}
+          >
+            Activity
           </button>
         </div>
 
@@ -302,7 +397,7 @@ const AdminDashboard = () => {
                         <p><strong>Email:</strong> {schedule.donor?.user?.email}</p>
                         <p><strong>Phone:</strong> {schedule.donor?.phone || 'N/A'}</p>
                         <p><strong>Location:</strong> {schedule.donor?.location || 'N/A'}</p>
-                        <p><strong>Blood Type:</strong> {schedule.donor?.blood_type || 'N/A'}</p>
+                        <p><strong>Blood Type:</strong> {bloodTypeLabel(schedule.donor?.blood_type)}</p>
                         <p><strong>Scheduled:</strong> {formatDate(schedule.scheduled_date)}</p>
                       </div>
                       <div className="schedule-actions">
@@ -451,6 +546,56 @@ const AdminDashboard = () => {
                       <span className="h-label">Lives Saved</span>
                     </div>
                   </div>
+                  <p className="hospital-account-status">
+                    {hospital.has_account ? 'Login account: enabled' : 'No login account'}
+                  </p>
+                  {accountForm.hospitalId === hospital.id ? (
+                    <form onSubmit={handleCreateHospitalAccount} className="add-form">
+                      <div className="form-group">
+                        <label>Username</label>
+                        <input
+                          type="text"
+                          value={accountForm.username}
+                          onChange={(e) => setAccountForm({ ...accountForm, username: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>Password</label>
+                        <input
+                          type="password"
+                          value={accountForm.password}
+                          onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>Email (optional)</label>
+                        <input
+                          type="email"
+                          value={accountForm.email}
+                          onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
+                        />
+                      </div>
+                      <button type="submit" className="btn-primary btn-sm">
+                        {hospital.has_account ? 'Reset account' : 'Create account'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => setAccountForm({ hospitalId: null, username: '', password: '', email: '' })}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      className="btn-info btn-sm"
+                      onClick={() => setAccountForm({ hospitalId: hospital.id, username: '', password: '', email: '' })}
+                    >
+                      {hospital.has_account ? 'Reset login account' : 'Create login account'}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -467,37 +612,229 @@ const AdminDashboard = () => {
                   <tr>
                     <th>Name</th>
                     <th>Email</th>
-                    <th>Phone</th>
-                    <th>Location</th>
                     <th>Blood Type</th>
+                    <th>Age</th>
+                    <th>Weight</th>
                     <th>Donations</th>
                     <th>Lives Saved</th>
+                    <th>Eligibility</th>
+                    <th>Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {donors.length === 0 ? (
                     <tr>
-                      <td colSpan="7" className="no-data">No donors registered yet</td>
+                      <td colSpan="10" className="no-data">No donors registered yet</td>
                     </tr>
                   ) : (
                     donors.map((donor) => (
                       <tr key={donor.id}>
                         <td>{donor.user?.first_name} {donor.user?.last_name}</td>
                         <td>{donor.user?.email}</td>
-                        <td>{donor.phone || 'N/A'}</td>
-                        <td>{donor.location || 'N/A'}</td>
                         <td>
                           {donor.blood_type ? (
-                            <span className="blood-badge">{donor.blood_type}</span>
+                            <span className="blood-badge">{bloodTypeLabel(donor.blood_type)}</span>
                           ) : 'N/A'}
                         </td>
+                        <td>{donor.age || 'N/A'}</td>
+                        <td>{donor.weight ? `${donor.weight} kg` : 'N/A'}</td>
                         <td>{donor.total_donations}</td>
                         <td>{donor.lives_saved}</td>
+                        <td>
+                          <span className={donor.is_eligible ? 'badge-ok' : 'badge-warning'}
+                                title={donor.eligibility_reason}>
+                            {donor.is_eligible ? 'Eligible' : 'Not eligible'}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={donor.is_active ? 'badge-ok' : 'badge-warning'}>
+                            {donor.is_active ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td>
+                          <button className="btn-sm btn-info" onClick={() => handleToggleDonor(donor)}>
+                            {donor.is_active ? 'Deactivate' : 'Reactivate'}
+                          </button>
+                        </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {/* FEATURE 4: Blood Stock / Inventory Tab */}
+        {activeTab === 'inventory' && (
+          <div className="tab-content">
+            <div className="section-header">
+              <h2>Blood Stock by Hospital ({inventory.length})</h2>
+              <button className="btn-primary" onClick={() => setShowSetStock(!showSetStock)}>
+                {showSetStock ? 'Cancel' : '+ Set Stock'}
+              </button>
+            </div>
+            <p className="hint">Stock below 5 units is marked as LOW STOCK. Blood is added here automatically when you mark a donation as done.</p>
+
+            {showSetStock && (
+              <div className="add-form">
+                <h3>Set Blood Stock</h3>
+                <form onSubmit={handleSetStock}>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label>Hospital</label>
+                      <select value={stockForm.hospital_id}
+                        onChange={(e) => setStockForm({ ...stockForm, hospital_id: e.target.value })} required>
+                        <option value="">Select hospital</option>
+                        {hospitals.map((h) => (<option key={h.id} value={h.id}>{h.name}</option>))}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Blood Type</label>
+                      <select value={stockForm.blood_type}
+                        onChange={(e) => setStockForm({ ...stockForm, blood_type: e.target.value })}>
+                        {BLOOD_TYPES.map((t) => (<option key={t} value={t}>{bloodTypeLabel(t)}</option>))}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Units Available</label>
+                      <input type="number" min="0" value={stockForm.units_available}
+                        onChange={(e) => setStockForm({ ...stockForm, units_available: parseInt(e.target.value) || 0 })} />
+                    </div>
+                  </div>
+                  <button type="submit" className="btn-primary">Save Stock</button>
+                </form>
+              </div>
+            )}
+
+            <div className="donors-table-container">
+              <table className="donors-table">
+                <thead>
+                  <tr>
+                    <th>Hospital</th><th>Blood Type</th><th>Units</th><th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inventory.length === 0 ? (
+                    <tr><td colSpan="4" className="no-data">No stock recorded yet</td></tr>
+                  ) : inventory.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.hospital_name}</td>
+                      <td><span className="blood-badge">{bloodTypeLabel(item.blood_type)}</span></td>
+                      <td>{item.units_available}</td>
+                      <td>
+                        <span className={item.low_stock ? 'badge-warning' : 'badge-ok'}>
+                          {item.low_stock ? 'LOW STOCK' : 'OK'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* FEATURE 9: Hospital Ranking Tab */}
+        {activeTab === 'ranking' && (
+          <div className="tab-content">
+            <h2>Hospital Performance Ranking</h2>
+            <p className="hint">Hospitals ranked by blood units received, then lives saved.</p>
+            <div className="donors-table-container">
+              <table className="donors-table">
+                <thead>
+                  <tr><th>Rank</th><th>Hospital</th><th>Location</th><th>Blood Units</th><th>Lives Saved</th></tr>
+                </thead>
+                <tbody>
+                  {ranking.length === 0 ? (
+                    <tr><td colSpan="5" className="no-data">No hospitals yet</td></tr>
+                  ) : ranking.map((h) => (
+                    <tr key={h.id}>
+                      <td>{h.rank <= 3 ? ['🥇','🥈','🥉'][h.rank - 1] : `#${h.rank}`}</td>
+                      <td><strong>{h.name}</strong></td>
+                      <td>{h.location}</td>
+                      <td>{h.total_blood_received}</td>
+                      <td>{h.total_lives_saved}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* FEATURE 7: Analytics Tab */}
+        {activeTab === 'analytics' && (
+          <div className="tab-content">
+            <h2>Analytics</h2>
+            <div className="analytics-grid">
+              <div className="chart-card">
+                <h3>Donations per Month</h3>
+                {(analytics?.monthly_donations || []).length === 0 ? (
+                  <p className="no-data">No donations yet</p>
+                ) : (
+                  <div className="bar-chart">
+                    {analytics.monthly_donations.map((m) => (
+                      <div className="bar-row" key={m.month}>
+                        <span className="bar-label">{m.month}</span>
+                        <div className="bar-track">
+                          <div className="bar-fill" style={{ width: `${Math.max(8, m.donations * 20)}px` }}></div>
+                        </div>
+                        <span className="bar-value">{m.donations}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="chart-card">
+                <h3>Donors by Blood Type</h3>
+                {(analytics?.blood_type_distribution || []).length === 0 ? (
+                  <p className="no-data">No donors yet</p>
+                ) : (
+                  <div className="bar-chart">
+                    {analytics.blood_type_distribution.map((b) => (
+                      <div className="bar-row" key={b.blood_type}>
+                        <span className="bar-label">{bloodTypeLabel(b.blood_type)}</span>
+                        <div className="bar-track">
+                          <div className="bar-fill blood" style={{ width: `${Math.max(8, b.count * 20)}px` }}></div>
+                        </div>
+                        <span className="bar-value">{b.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="chart-card">
+                <h3>Donor Eligibility</h3>
+                <div className="eligibility-summary">
+                  <div className="eligible-box"><strong>{analytics?.eligible_donors || 0}</strong><span>Eligible to donate</span></div>
+                  <div className="not-eligible-box"><strong>{analytics?.not_eligible_donors || 0}</strong><span>Not eligible</span></div>
+                </div>
+                <p className="hint">Donors must wait 8 weeks between donations. Deactivated donors are not eligible.</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* FEATURE 6: Activity Log Tab */}
+        {activeTab === 'activity' && (
+          <div className="tab-content">
+            <h2>Recent Activity</h2>
+            <p className="hint">A record of admin actions (last 100).</p>
+            <div className="activity-list">
+              {activity.length === 0 ? (
+                <p className="no-data">No activity recorded yet</p>
+              ) : activity.map((log) => (
+                <div key={log.id} className="activity-item">
+                  <span className="activity-dot"></span>
+                  <div className="activity-body">
+                    <strong>{log.action}</strong> <span className="activity-by">by {log.admin}</span>
+                    <p>{log.details}</p>
+                    <small>{formatDate(log.timestamp)}</small>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}

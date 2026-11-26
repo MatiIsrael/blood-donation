@@ -11,7 +11,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = User
-        fields = ('username', 'email', 'password', 'password2', 'first_name', 'last_name', 'role')
+        fields = ('username', 'email', 'password', 'password2', 'first_name', 'last_name')
         extra_kwargs = {
             'email': {'required': True},
             'first_name': {'required': True},
@@ -21,11 +21,20 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if attrs['password'] != attrs['password2']:
             raise serializers.ValidationError({"password": "Password fields didn't match."})
+        # Public registration is donors-only. Hospitals and admins are created by an admin.
+        requested_role = self.initial_data.get('role')
+        if requested_role and requested_role != 'donor':
+            raise serializers.ValidationError({
+                'role': 'Public registration is only for donors. Hospital and admin '
+                        'accounts are created by an administrator.'
+            })
         return attrs
     
     def create(self, validated_data):
         validated_data.pop('password2')
         password = validated_data.pop('password')
+        # Public registration always creates a donor; admins create hospital accounts.
+        validated_data['role'] = 'donor'
         user = User.objects.create_user(**validated_data)
         user.set_password(password)
         user.save()
@@ -36,20 +45,24 @@ class UserSerializer(serializers.ModelSerializer):
     """Basic user serializer"""
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'is_superuser')
 
 
 class DonorProfileSerializer(serializers.ModelSerializer):
     """Serializer for donor profile"""
     user = UserSerializer(read_only=True)
     profile_image_url = serializers.SerializerMethodField()
+    is_eligible = serializers.SerializerMethodField()
+    eligibility_reason = serializers.SerializerMethodField()
     
     class Meta:
         model = Donor
-        fields = ('id', 'user', 'age', 'phone', 'location', 'blood_type', 'health_info', 
+        fields = ('id', 'user', 'age', 'weight', 'phone', 'location', 'blood_type', 'health_info', 
                   'profile_image', 'profile_image_url', 'total_donations', 
-                  'lives_saved', 'created_at', 'updated_at')
-        read_only_fields = ('total_donations', 'lives_saved', 'created_at', 'updated_at')
+                  'lives_saved', 'is_active', 'last_donation_date', 'is_eligible',
+                  'eligibility_reason', 'created_at', 'updated_at')
+        read_only_fields = ('total_donations', 'lives_saved', 'is_active',
+                            'last_donation_date', 'created_at', 'updated_at')
     
     def get_profile_image_url(self, obj):
         if obj.profile_image:
@@ -59,28 +72,52 @@ class DonorProfileSerializer(serializers.ModelSerializer):
             return obj.profile_image.url
         return None
 
+    def get_is_eligible(self, obj):
+        eligible, _ = obj.is_eligible()
+        return eligible
+
+    def get_eligibility_reason(self, obj):
+        _, reason = obj.is_eligible()
+        return reason
+
 
 class DonorCreateUpdateSerializer(serializers.ModelSerializer):
     """Serializer for creating/updating donor profile"""
     class Meta:
         model = Donor
-        fields = ('age', 'phone', 'location', 'blood_type', 'health_info', 'profile_image')
+        fields = ('age', 'weight', 'phone', 'location', 'blood_type', 'health_info', 'profile_image')
         extra_kwargs = {
             'age': {'required': False, 'allow_null': True},
+            'weight': {'required': False, 'allow_null': True},
             'phone': {'required': False, 'allow_blank': True},
             'location': {'required': False, 'allow_blank': True},
             'blood_type': {'required': False, 'allow_null': True, 'allow_blank': True},
         }
 
+    def validate_age(self, value):
+        if value is not None and (value < 18 or value > 60):
+            raise serializers.ValidationError('Age must be between 18 and 60.')
+        return value
+
+    def validate_weight(self, value):
+        if value is not None and value < 50:
+            raise serializers.ValidationError('Weight must be at least 50 kg.')
+        return value
+
 
 class HospitalSerializer(serializers.ModelSerializer):
     """Serializer for hospital"""
+    has_account = serializers.SerializerMethodField()
+
     class Meta:
         model = Hospital
-        fields = ('id', 'name', 'location', 'total_blood_received', 
-                  'total_lives_saved', 'created_at', 'updated_at')
-        read_only_fields = ('total_blood_received', 'total_lives_saved', 
-                           'created_at', 'updated_at')
+        fields = ('id', 'name', 'location', 'total_blood_received',
+                  'total_lives_saved', 'created_at', 'updated_at', 'has_account')
+        read_only_fields = ('total_blood_received', 'total_lives_saved',
+                           'created_at', 'updated_at', 'has_account')
+
+    def get_has_account(self, obj):
+        return obj.user_id is not None
 
 
 class DonationScheduleSerializer(serializers.ModelSerializer):
@@ -125,6 +162,13 @@ class DonationScheduleCreateSerializer(serializers.ModelSerializer):
         model = DonationSchedule
         fields = ('scheduled_date', 'donation_type', 'preferred_hospital_id')
     
+    def validate_preferred_hospital_id(self, value):
+        if value is not None:
+            from .models import Hospital
+            if not Hospital.objects.filter(id=value).exists():
+                raise serializers.ValidationError('Hospital not found.')
+        return value
+
     def create(self, validated_data):
         hospital_id = validated_data.pop('preferred_hospital_id', None)
         if hospital_id:

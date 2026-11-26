@@ -1,0 +1,22 @@
+{
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python",
+      "config": { "maxLambdaSize": "50mb" }
+    },
+    {
+      "src": "frontend/package.json",
+      "use": "@vercel/static-build",
+      "config": { "distDir": "dist" }
+    }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "api/index.py" },
+    {
+      "src": "/(.*\\.(?:js|css|svg|png|jpe?g|gif|ico|woff2?|ttf|map|txt))",
+      "dest": "frontend/dist/$1"
+    },
+    { "src": "/(.*)", "dest": "frontend/dist/index.html" }
+  ]
+}

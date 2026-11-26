@@ -86,7 +86,7 @@ const HeartbeatLine = () => (
 );
 
 const HomePage = () => {
-  const { isAuthenticated, logout, user } = useAuth();
+  const { isAuthenticated, logout, isAdmin } = useAuth();
   const controls = useAnimation();
 
   const handleLogout = () => {
@@ -150,9 +150,13 @@ const HomePage = () => {
           <div className="nav-actions">
             {isAuthenticated ? (
               <>
-                <Link to={user?.role === 'admin' ? '/admin' : '/dashboard'} className="nav-link">
+                <Link to={isAdmin ? '/admin' : '/dashboard'} className="nav-link">
                   Dashboard
                 </Link>
+                {/* Admin entry only for admins; donors/hospitals never see it */}
+                {isAdmin && (
+                  <Link to="/admin" className="nav-link">Admin</Link>
+                )}
                 <motion.button
                   onClick={handleLogout}
                   className="btn-nav-logout"
@@ -165,9 +169,8 @@ const HomePage = () => {
             ) : (
               <>
                 <Link to="/login" className="nav-link">Login</Link>
-                <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                  <Link to="/register" className="btn-nav-signup">Sign Up</Link>
-                </motion.div>
+                {/* Standalone admin login stays available before sign-in */}
+                <Link to="/admin-login" className="nav-link">Admin</Link>
               </>
             )}
           </div>
@@ -210,7 +213,7 @@ const HomePage = () => {
                   </Link>
                 </motion.div>
                 <motion.div whileHover={{ scale: 1.05, y: -3 }} whileTap={{ scale: 0.95 }}>
-                  <Link to="/login" className="btn-hero-secondary">
+                  <Link to="/login" state={{ loginType: 'hospital' }} className="btn-hero-secondary">
                     <span>🏥</span> Hospital Login
                   </Link>
                 </motion.div>

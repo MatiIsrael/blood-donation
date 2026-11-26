@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard';
 import Donate from './pages/Donate';
 import Hospitals from './pages/Hospitals';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminLogin from './pages/AdminLogin';
 import Profile from './pages/Profile';
 import CompleteProfile from './pages/CompleteProfile';
 import './App.css';
@@ -28,6 +29,7 @@ const AppRoutes = () => {
           isAuthenticated ? <Navigate to="/dashboard" replace /> : <Login />
         }
       />
+
       <Route
         path="/register"
         element={
@@ -74,10 +76,11 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      <Route path="/admin-login" element={<AdminLogin />} />
       <Route
         path="/admin"
         element={
-          <ProtectedRoute requireAdmin={true}>
+          <ProtectedRoute requireAdmin={true} loginPath="/admin-login">
             <AdminDashboard />
           </ProtectedRoute>
         }

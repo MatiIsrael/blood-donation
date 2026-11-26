@@ -10,6 +10,7 @@ const CompleteProfile = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     age: '',
+    weight: '',
     phone: '',
     location: '',
     blood_type: '',
@@ -18,7 +19,8 @@ const CompleteProfile = () => {
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(true);
 
-  const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+  const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'];
+  const bloodTypeLabel = (type) => (type === 'unknown' ? 'Yet Not Know' : type);
 
   useEffect(() => {
     if (!isDonor) {
@@ -36,13 +38,14 @@ const CompleteProfile = () => {
       const donor = response.data;
       
       // If profile is already complete, redirect to dashboard
-      if (donor.age && donor.location && donor.blood_type) {
+      if (donor.age && donor.weight && donor.location && donor.blood_type) {
         navigate('/dashboard');
         return;
       }
 
       // Pre-fill form if some data exists
       if (donor.age) setFormData(prev => ({ ...prev, age: donor.age }));
+      if (donor.weight) setFormData(prev => ({ ...prev, weight: donor.weight }));
       if (donor.phone) setFormData(prev => ({ ...prev, phone: donor.phone }));
       if (donor.location) setFormData(prev => ({ ...prev, location: donor.location }));
       if (donor.blood_type) setFormData(prev => ({ ...prev, blood_type: donor.blood_type }));
@@ -65,13 +68,18 @@ const CompleteProfile = () => {
     setError('');
 
     // Validation
-    if (!formData.age || !formData.location || !formData.blood_type) {
+    if (!formData.age || !formData.weight || !formData.location || !formData.blood_type) {
       setError('Please fill in all required fields');
       return;
     }
 
-    if (formData.age < 18 || formData.age > 100) {
-      setError('Age must be between 18 and 100');
+    if (formData.age < 18 || formData.age > 60) {
+      setError('Age must be between 18 and 60');
+      return;
+    }
+
+    if (Number(formData.weight) < 50) {
+      setError('Weight must be 50 kg or above');
       return;
     }
 
@@ -126,9 +134,26 @@ const CompleteProfile = () => {
                 value={formData.age}
                 onChange={handleChange}
                 min="18"
-                max="100"
+                max="60"
                 required
-                placeholder="Enter your age"
+                placeholder="Enter your age (18-60)"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="weight">
+                Weight (kg) <span className="required">*</span>
+              </label>
+              <input
+                type="number"
+                id="weight"
+                name="weight"
+                value={formData.weight}
+                onChange={handleChange}
+                min="50"
+                step="0.1"
+                required
+                placeholder="Enter your weight (minimum 50 kg)"
               />
             </div>
 
@@ -174,7 +199,7 @@ const CompleteProfile = () => {
                 <option value="">Select your blood type</option>
                 {bloodTypes.map((type) => (
                   <option key={type} value={type}>
-                    {type}
+                    {bloodTypeLabel(type)}
                   </option>
                 ))}
               </select>

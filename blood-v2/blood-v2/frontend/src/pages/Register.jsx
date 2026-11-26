@@ -50,12 +50,8 @@ const Register = () => {
     const result = await register(formData);
 
     if (result.success) {
-      const user = JSON.parse(localStorage.getItem('user'));
-      if (user.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/dashboard');
-      }
+      // Public registration always creates a donor account.
+      navigate('/dashboard');
     } else {
       // Display error message
       if (typeof result.error === 'object') {
@@ -75,6 +71,9 @@ const Register = () => {
     <div className="auth-container">
       <div className="auth-card">
         <h2>Sign Up</h2>
+        <p style={{ color: '#666', fontSize: '0.9rem', marginTop: '-10px' }}>
+          Donor registration only. Hospital accounts are created by the admin.
+        </p>
         {error && <div className="error-message">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="form-row">

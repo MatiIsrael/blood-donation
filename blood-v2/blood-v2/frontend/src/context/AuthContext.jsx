@@ -16,55 +16,47 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is logged in
+    // Check if user is logged in (Neon Auth JWT or legacy Django JWT)
     const storedUser = localStorage.getItem('user');
-    if (storedUser) {
+    const token = localStorage.getItem('access_token');
+    if (storedUser && token) {
       try {
         setUser(JSON.parse(storedUser));
       } catch (error) {
         console.error('Error parsing user data:', error);
         localStorage.removeItem('user');
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
       }
     }
     setLoading(false);
   }, []);
 
-  const login = async (username, password) => {
+  // Legacy email/password login (Django SimpleJWT fallback)
+  const login = async (username, password, loginType = 'donor') => {
     try {
-      const response = await authAPI.login({ username, password });
+      const response = await authAPI.login({ username, password, login_type: loginType });
       const { user: userData, tokens } = response.data;
-      
+
       localStorage.setItem('access_token', tokens.access);
       localStorage.setItem('refresh_token', tokens.refresh);
       localStorage.setItem('user', JSON.stringify(userData));
-      
+
       setUser(userData);
       return { success: true };
     } catch (error) {
-      // Extract error message from Django REST Framework response
       let errorMessage = 'Login failed';
-      
       if (error.response?.data) {
         const data = error.response.data;
-        if (data.error) {
-          errorMessage = data.error;
-        } else if (data.detail) {
-          errorMessage = data.detail;
-        } else if (typeof data === 'string') {
-          errorMessage = data;
-        } else if (Array.isArray(data)) {
-          errorMessage = data.join(', ');
-        } else {
-          errorMessage = JSON.stringify(data);
-        }
+        if (data.error) errorMessage = data.error;
+        else if (data.detail) errorMessage = data.detail;
+        else if (typeof data === 'string') errorMessage = data;
+        else if (Array.isArray(data)) errorMessage = data.join(', ');
+        else errorMessage = JSON.stringify(data);
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
-      return {
-        success: false,
-        error: errorMessage,
-      };
+      return { success: false, error: errorMessage };
     }
   };
 
@@ -72,34 +64,26 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await authAPI.register(userData);
       const { user: newUser, tokens } = response.data;
-      
+
       localStorage.setItem('access_token', tokens.access);
       localStorage.setItem('refresh_token', tokens.refresh);
       localStorage.setItem('user', JSON.stringify(newUser));
-      
+
       setUser(newUser);
       return { success: true };
     } catch (error) {
-      // Extract error message from Django REST Framework response
       let errorMessage = 'Registration failed';
-      
-      // Log error for debugging
       console.error('Registration error:', error.response?.data || error);
-      
       if (error.response?.data) {
         const data = error.response.data;
-        
-        // Handle DRF validation errors (usually an object with field names as keys)
         if (typeof data === 'object' && !data.error && !data.detail) {
-          // Convert field errors to readable string
           const errorMessages = [];
           for (const [field, messages] of Object.entries(data)) {
             if (Array.isArray(messages)) {
-              // Format field name nicely
-              const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+              const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
               errorMessages.push(`${fieldName}: ${messages.join(', ')}`);
             } else if (typeof messages === 'string') {
-              const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+              const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
               errorMessages.push(`${fieldName}: ${messages}`);
             } else {
               errorMessages.push(`${field}: ${JSON.stringify(messages)}`);
@@ -118,11 +102,7 @@ export const AuthProvider = ({ children }) => {
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
-      return {
-        success: false,
-        error: errorMessage,
-      };
+      return { success: false, error: errorMessage };
     }
   };
 
@@ -137,11 +117,10 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     isAuthenticated: !!user,
-    isAdmin: user?.role === 'admin',
+    isAdmin: user?.role === 'admin' || user?.is_superuser === true,
     isDonor: user?.role === 'donor',
     loading,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
-

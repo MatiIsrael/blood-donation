@@ -528,3 +528,118 @@
     font-size: 0.9rem;
   }
 }
+
+/* ============================================
+   NEW FEATURES: Stock, Ranking, Analytics, Activity
+   ============================================ */
+.hint {
+  color: #666;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.badge-ok, .badge-warning {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge-ok { background: #d4edda; color: #155724; }
+.badge-warning { background: #fff3cd; color: #856404; }
+
+/* Analytics */
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.5rem;
+}
+
+.chart-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.chart-card h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: #333;
+}
+
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.bar-label { width: 65px; font-size: 0.85rem; color: #555; }
+.bar-track { flex: 1; background: #f0f0f0; border-radius: 4px; height: 18px; overflow: hidden; }
+.bar-fill { height: 100%; background: #c8102e; border-radius: 4px; }
+.bar-fill.blood { background: #17a2b8; }
+.bar-value { width: 30px; text-align: right; font-weight: 600; color: #333; }
+
+.eligibility-summary {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.eligible-box, .not-eligible-box {
+  flex: 1;
+  padding: 1rem;
+  border-radius: 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+}
+.eligible-box { background: #d4edda; color: #155724; }
+.not-eligible-box { background: #fff3cd; color: #856404; }
+.eligible-box strong, .not-eligible-box strong { font-size: 1.8rem; }
+.eligible-box span, .not-eligible-box span { font-size: 0.85rem; }
+
+/* Activity Log */
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  padding: 1rem;
+}
+
+.activity-item {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid #eee;
+}
+.activity-item:last-child { border-bottom: none; }
+
+.activity-dot {
+  width: 10px;
+  height: 10px;
+  background: #c8102e;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.activity-body { flex: 1; color: #333; }
+.activity-body p { margin: 0.4rem 0; color: #555; }
+.activity-body small { color: #999; }
+.activity-by { color: #888; font-size: 0.85rem; }
+
+@media (max-width: 768px) {
+  .analytics-grid { grid-template-columns: 1fr; }
+  .eligibility-summary { flex-direction: column; }
+}
