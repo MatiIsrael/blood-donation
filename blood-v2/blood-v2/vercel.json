@@ -3,7 +3,14 @@
     {
       "src": "api/index.py",
       "use": "@vercel/python",
-      "config": { "maxLambdaSize": "50mb" }
+      "config": {
+        "maxLambdaSize": "50mb",
+        "includeFiles": [
+          "backend/config/**",
+          "backend/blood_donation/**",
+          "backend/manage.py"
+        ]
+      }
     },
     {
       "src": "frontend/package.json",

@@ -3,8 +3,22 @@ import os
 import sys
 from pathlib import Path
 
-# The Django project (config/ + blood_donation/) lives in backend/.
-BACKEND_DIR = Path(__file__).resolve().parent.parent / 'backend'
+HERE = Path(__file__).resolve().parent
+
+# In the source tree this file is <root>/api/index.py. Vercel flattens it to
+# /var/task/index.py, so look for the Django project in both layouts.
+BACKEND_CANDIDATES = (
+    HERE / 'backend',
+    HERE.parent / 'backend',
+    HERE.parent / 'blood-v2' / 'backend',
+)
+for candidate in BACKEND_CANDIDATES:
+    if (candidate / 'config' / 'settings.py').is_file():
+        BACKEND_DIR = candidate
+        break
+else:
+    BACKEND_DIR = HERE.parent / 'backend'
+
 sys.path.insert(0, str(BACKEND_DIR))
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
